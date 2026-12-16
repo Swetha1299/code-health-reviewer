@@ -1,0 +1,18 @@
+Code Health Reviewer
+Copyright (c) 2026 Swetha Subramanian
+
+This project is licensed under the MIT License (see LICENSE).
+
+This project is not affiliated with, endorsed by, or sponsored by Google.
+"Google" and any related marks belong to their respective owners.
+
+The review rubric in `skills/review/references/` is a paraphrased adaptation
+of guidance from Google's publicly available Engineering Practices
+documentation (https://google.github.io/eng-practices/), licensed under the
+Creative Commons Attribution 3.0 License (CC BY 3.0):
+https://creativecommons.org/licenses/by/3.0/
+
+No text from that documentation is reproduced verbatim; the rubric,
+severity labels, and navigation order in this project are restated in this
+project's own words, credited here per the CC BY 3.0 license's attribution
+requirement.

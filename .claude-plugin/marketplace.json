@@ -1,0 +1,17 @@
+{
+  "name": "code-health-reviewer-marketplace",
+  "metadata": {
+    "description": "Marketplace for Code Health Reviewer: calibrated, plan-aware code review."
+  },
+  "owner": {
+    "name": "Swetha Subramanian",
+    "url": "https://github.com/Swetha1299"
+  },
+  "plugins": [
+    {
+      "name": "code-health-reviewer",
+      "source": "./",
+      "description": "Calibrated, low-noise code review against Google's Engineering Practices, plus a plan-alignment pass against your project's own context doc."
+    }
+  ]
+}

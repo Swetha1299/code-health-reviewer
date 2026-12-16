@@ -1,0 +1,18 @@
+{
+  "name": "code-health-reviewer",
+  "version": "0.1.0",
+  "description": "Calibrated, low-noise code review against Google's Engineering Practices, plus a plan-alignment pass against your project's own context doc.",
+  "author": {
+    "name": "Swetha Subramanian",
+    "url": "https://github.com/Swetha1299"
+  },
+  "homepage": "https://github.com/Swetha1299/code-health-reviewer",
+  "repository": "https://github.com/Swetha1299/code-health-reviewer",
+  "license": "MIT",
+  "keywords": [
+    "code-review",
+    "code-health",
+    "plan-alignment",
+    "google-engineering-practices"
+  ]
+}

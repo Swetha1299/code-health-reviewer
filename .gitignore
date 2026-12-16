@@ -1,0 +1,3 @@
+evals/results/
+*.log
+.DS_Store
