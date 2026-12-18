@@ -79,7 +79,7 @@ def push(record, send_fn, max_retries=3):
             return send_fn(record)
         except Exception:
             attempt += 1
-            if attempt >= max_retries:
+            if attempt > max_retries:
                 raise
             time.sleep(2 ** attempt)
 EOF
