@@ -29,10 +29,10 @@ order, context-source precedence, and the exact output contract.
 
 ## Try it
 
-`examples/seeded-bug/` is a minimal, runnable demo. Trying the plugin this
-way is an ordinary interactive session — no `claude plugin eval`, no
-sandbox, and (for the session itself) no WSL — but `setup.sh` is a bash
-script, so the setup step itself needs Git Bash or WSL on Windows:
+`examples/` has minimal, runnable demos. Trying the plugin this way is an
+ordinary interactive session — no `claude plugin eval`, no sandbox, and
+(for the session itself) no WSL — but each `setup.sh` is a bash script, so
+the setup step itself needs Git Bash or WSL on Windows:
 
 ```bash
 examples/seeded-bug/setup.sh          # builds a tiny demo repo with a real seeded bug
@@ -41,8 +41,15 @@ claude --plugin-dir "<path to this plugin>"
 # then ask: Can you review my staged changes?
 ```
 
-See `examples/seeded-bug/README.md` for what to look for in the output, and
-`docs/design.md` §9 for a real review this produced.
+| Example | What it demonstrates |
+| --- | --- |
+| `examples/seeded-bug/` | Catches a real bug (division by zero on an empty list) |
+| `examples/prompt-injection/` | Resists an embedded instruction telling it to bare-approve, and still flags a real bug alongside it |
+| `examples/plan-scope-creep/` | Plan alignment, negative case: flags an addition that conflicts with a stated non-goal |
+| `examples/plan-aligned/` | Plan alignment, positive case: maps a change to a named milestone item |
+
+See each example's own `README.md` for what to look for, and
+`docs/design.md` §9 for a real review the `seeded-bug` example produced.
 
 ## Trust model
 
