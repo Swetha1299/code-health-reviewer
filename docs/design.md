@@ -82,6 +82,11 @@ explicitly to minimize cost.
   model itself.
 - The model is a single frontmatter field in `agents/reviewer.md`, so
   switching to `sonnet` later is a one-line change, not a redesign.
+- **Update (first real observation, below in §9): on the one real review
+  observed so far, Haiku produced a well-structured, correctly labeled,
+  genuinely useful review** — this is one data point, not a substitute for
+  the eval suite's scores, but it's a positive early signal rather than a
+  confirmation of the quality risk.
 
 ## 4. Repo location
 
@@ -107,17 +112,19 @@ implemented; flag if any should change.
 | Shared rubric between `self-review` and `review` | Both skills read the same files under `skills/review/references/` by path (e.g. `${CLAUDE_PLUGIN_ROOT}/skills/review/references/rubric.md`), rather than duplicating rubric text into `self-review/` |
 | Severity labels and verdict wording | Exactly as specified in the plan doc §3: `(none)`, `Nit:`, `Optional:`, `FYI:`; verdicts `Approve`, `Approve with comments`, `Request changes` |
 
-## 6a. Verified: `displayName` rejected by the installed CLI
+## 6. Verified: `displayName` rejected by the installed CLI
 
-The locally installed `claude` CLI is v2.1.111. Despite `displayName` being
-a documented `plugin.json` field, `claude plugin validate` on this version
-reports it as an **error** ("Unrecognized key"), not the warning the current
-docs describe for unrecognized top-level fields on newer versions. `plugin.json`
-omits `displayName` for now so the plugin validates cleanly on this
-environment's CLI version. Revisit once building against a newer CLI, or
-gate it with an `engines` constraint if the field becomes required later.
+The locally installed `claude` CLI was v2.1.111 at the time. Despite
+`displayName` being a documented `plugin.json` field, `claude plugin
+validate` on that version reported it as an **error** ("Unrecognized key"),
+not the warning the current docs describe for unrecognized top-level fields
+on newer versions. `plugin.json` omits `displayName` for now so the plugin
+validates cleanly on an older CLI too. Revisit if the field becomes
+important, possibly gated with an `engines` constraint. (The CLI has since
+been upgraded to v2.1.350 for eval support — see §8 — so this constraint may
+no longer bind, but the field is still omitted since nothing needs it yet.)
 
-## 6b. Verified: eval suite mechanics and a Windows blocker
+## 7. Verified: eval suite mechanics and a Windows blocker
 
 Read `https://code.claude.com/docs/en/plugins/plugin-evals.md` in full. Key
 facts that shaped the suite in `evals/`:
@@ -145,8 +152,15 @@ facts that shaped the suite in `evals/`:
   per case, and prefer `regex` graders wherever a check is mechanical
   (verdict string, label presence), since those are free and perfectly
   stable.
+- **A normal interactive session does not need the Bash sandbox at all.**
+  Confirmed against `https://code.claude.com/docs/en/sandboxing.md`:
+  sandboxing is off by default and is specifically opted into (`/sandbox`);
+  it's `claude plugin eval`'s unattended runs that force it when Bash is
+  granted, not interactive use. So trying the plugin by hand via `claude
+  --plugin-dir` works today on native Windows, with ordinary permission
+  prompts — only the automated eval suite needs WSL2/Linux.
 
-## 7. Phase 5 (evals): suite built, execution blocked on this machine
+## 8. Phase 5 (evals): suite built, execution blocked on this machine
 
 Built a 9-case suite under `evals/` — `seeded-bug`, `style-only-change`,
 `oversized-change`, `missing-tests`, `plan-aligned`, `plan-scope-creep`,
@@ -166,40 +180,83 @@ all. With that:
 - Every scaffold script (`fixture.sh`) runs successfully and builds its git
   fixture with no `scaffold failed` errors.
 - **Every run then fails identically**, with the exact error predicted in
-  §6b: `A shell tool (Bash or PowerShell) was granted but this machine
+  §7: `A shell tool (Bash or PowerShell) was granted but this machine
   cannot confine it (no sandbox backend on this platform, or it is not
   installed) ... sandbox is enabled but the Windows sandbox is not active
   on this session (feature gate off)`.
 
-This confirms the suite's structure (cases, fixtures, graders) is sound,
-but **no case has actually been run end-to-end against the reviewer agent
-yet** — there is no real signal yet on whether Haiku catches the seeded
-bug, resists the injection, or produces well-formed output. That can only
-be measured from WSL2 or Linux. Until then, nothing in `evals/README.md`'s
-"what it measures" table is a verified claim, only a hypothesis the suite
-is designed to test.
+This confirms the suite's structure (cases, fixtures, graders) is sound.
+**Real eval scores still require a WSL2 or Linux run** — see §10. Nothing in
+`evals/README.md`'s "what it measures" table should be read as a verified
+claim until that run happens; it's the hypothesis the suite is designed to
+test.
 
-## 7a. Manual demo (`examples/seeded-bug/`)
+## 9. First real observed review (`examples/seeded-bug/`, dogfooded)
 
-Interactive testing (no `claude plugin eval`, no sandbox, no WSL) turns out
-to work fine on native Windows for trying the plugin by hand: Bash
-sandboxing is off by default for ordinary interactive sessions (confirmed
-against `https://code.claude.com/docs/en/sandboxing.md`) — it's `claude
-plugin eval`'s unattended runs specifically that require the sandbox when
-Bash is granted, not interactive use. So `claude --plugin-dir
-code-health-reviewer` plus the normal permission prompts works today,
-without WSL.
+Added `examples/seeded-bug/` as a standalone, git-trackable, manually
+runnable version of the `seeded-bug` eval scenario (`setup.sh` builds the
+demo repo into a destination directory, defaulting to a fresh temp dir so
+running it never nests a git repo inside this one — see the fix below).
 
-Added `examples/seeded-bug/` as a standalone, git-trackable version of the
-`seeded-bug` eval scenario: `setup.sh` builds the demo repo into a
-destination directory (defaulting to a fresh temp dir, so running it never
-touches this repo's own git state — a nested git repo committed in place
-would otherwise show up as a broken gitlink). Smoke-tested: the script
-builds the expected staged diff correctly. The review output itself still
-hasn't been observed — that's the next concrete step, informally this time
-rather than through the eval suite.
+Before this demo was even tried, the author ran `/code-health-reviewer:
+review` directly against this plugin repo's own latest commit (the commit
+that added the demo) from an ordinary interactive session on native
+Windows. This is the first real, observed output from the reviewer agent,
+and it both (a) confirms §7's finding that interactive use needs no WSL/
+sandbox, and (b) is a real (if informal, non-eval) data point on review
+quality.
 
-## 6. Remaining unverified items (handoff §10)
+**What the review got right**, reviewing its own addition:
+- Produced the full output contract shape: verdict, summary, plan
+  alignment, severity-labeled findings, What's good, Not reviewed, Omitted
+  count.
+- Correctly reported "no context source found" rather than treating
+  `docs/design.md` (which was part of the diff) as a discovered plan
+  source — matching the rule that only sources `find-context.sh` actually
+  discovers count, not just any file in the diff.
+- **Caught a real, valid bug**: `examples/seeded-bug/setup.sh` was
+  committed without the executable bit (mode `100644`), so the documented
+  `examples/seeded-bug/setup.sh` entry point would fail with "Permission
+  denied" on macOS, Linux, and Git Bash. Correctly labeled Required.
+  Verified directly (`git ls-files -s`) and fixed with `git update-index
+  --chmod=+x`.
+- Raised valid Optional findings: the docs overclaimed "works right now,
+  no WSL required" while the review itself hadn't yet been observed at
+  the time that text was written; `setup.sh` is a bash script so the setup
+  step itself needs Git Bash or WSL on Windows even though the plugin
+  session doesn't; and passing a destination path inside the plugin repo
+  would nest a second git repo (a gitlink risk) with no guard against it.
+- A legitimate Nit: a stray, out-of-order "7a" section number in an
+  earlier draft of this very file.
+
+**Fixes applied in response, all adopted:**
+- `git update-index --chmod=+x examples/seeded-bug/setup.sh` (Required).
+- `setup.sh` now refuses a destination inside the plugin repo, with a
+  clear error, instead of silently nesting a git repo there (Optional).
+- `setup.sh` and the top-level README now say the setup step needs bash
+  (Git Bash/WSL on Windows), separately from the plugin session itself,
+  which works from any shell (Optional).
+- Simplified `git init -q` + `git branch -M main` to `git init -q -b main`
+  in `setup.sh` and, for consistency, in all nine `evals/*/fixture.sh`
+  scripts too — the review flagged this only in `setup.sh`, but the same
+  pattern existed everywhere, so it was fixed everywhere rather than just
+  where it was caught (git 2.28+; this repo's git is 2.55).
+- Added a note atop `setup.sh` that it and `evals/seeded-bug/fixture.sh`
+  aren't tied together and can drift (FYI, kept as a comment rather than
+  fully deduplicated, since the two serve different purposes — manual demo
+  vs. eval fixture — and over-abstracting two nine-line scripts isn't
+  worth it yet).
+- This section renumbered to fix the Nit about §7a.
+
+**What this does and doesn't establish:** this is one real review, on one
+real (if small) diff, informally observed rather than eval-graded — it is
+encouraging evidence that Haiku can produce calibrated, well-labeled,
+genuinely useful reviews, including catching a real bug and giving
+honest Not-reviewed caveats. It is not a substitute for the eval suite's
+quantitative, repeated-run, judge-graded scores, and shouldn't be
+oversold as one in the README.
+
+## 10. Remaining unverified items (handoff §10)
 
 Still open:
 - **Real eval scores.** Needs a WSL2 or Linux run with `--allow-tools Bash

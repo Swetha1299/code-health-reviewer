@@ -1,10 +1,17 @@
 # Example: catching a seeded bug
 
 A minimal, manually runnable demo that doesn't need `claude plugin eval` or
-WSL — just an interactive Claude Code session with this plugin loaded. It's
-the same scenario as the `seeded-bug` eval case
+a sandbox — just an interactive Claude Code session with this plugin
+loaded. `setup.sh` itself is a bash script, so the setup step needs Git
+Bash or WSL on Windows, even though the review session afterward works
+from any shell. It's the same scenario as the `seeded-bug` eval case
 (`../../evals/seeded-bug/`), kept here as a standalone demo so it's easy to
 try and to show.
+
+This is also where the first real review this plugin produced came from —
+reviewing a different, earlier commit of this same repo. See
+`../../docs/design.md` §9 for what it got right and what it caught (a real
+bug in this very demo's `setup.sh`).
 
 ## The bug
 

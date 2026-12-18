@@ -29,8 +29,10 @@ order, context-source precedence, and the exact output contract.
 
 ## Try it
 
-`examples/seeded-bug/` is a minimal, runnable demo you can try right now in
-an interactive session, no `claude plugin eval` or WSL required:
+`examples/seeded-bug/` is a minimal, runnable demo. Trying the plugin this
+way is an ordinary interactive session — no `claude plugin eval`, no
+sandbox, and (for the session itself) no WSL — but `setup.sh` is a bash
+script, so the setup step itself needs Git Bash or WSL on Windows:
 
 ```bash
 examples/seeded-bug/setup.sh          # builds a tiny demo repo with a real seeded bug
@@ -39,7 +41,8 @@ claude --plugin-dir "<path to this plugin>"
 # then ask: Can you review my staged changes?
 ```
 
-See `examples/seeded-bug/README.md` for what to look for in the output.
+See `examples/seeded-bug/README.md` for what to look for in the output, and
+`docs/design.md` §9 for a real review this produced.
 
 ## Trust model
 

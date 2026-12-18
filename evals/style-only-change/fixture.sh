@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-git init -q
-git branch -M main
+git init -q -b main
 git config user.email "fixture@example.com"
 git config user.name "fixture"
 git commit -q --allow-empty -m "init"
