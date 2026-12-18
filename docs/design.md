@@ -179,6 +179,26 @@ be measured from WSL2 or Linux. Until then, nothing in `evals/README.md`'s
 "what it measures" table is a verified claim, only a hypothesis the suite
 is designed to test.
 
+## 7a. Manual demo (`examples/seeded-bug/`)
+
+Interactive testing (no `claude plugin eval`, no sandbox, no WSL) turns out
+to work fine on native Windows for trying the plugin by hand: Bash
+sandboxing is off by default for ordinary interactive sessions (confirmed
+against `https://code.claude.com/docs/en/sandboxing.md`) — it's `claude
+plugin eval`'s unattended runs specifically that require the sandbox when
+Bash is granted, not interactive use. So `claude --plugin-dir
+code-health-reviewer` plus the normal permission prompts works today,
+without WSL.
+
+Added `examples/seeded-bug/` as a standalone, git-trackable version of the
+`seeded-bug` eval scenario: `setup.sh` builds the demo repo into a
+destination directory (defaulting to a fresh temp dir, so running it never
+touches this repo's own git state — a nested git repo committed in place
+would otherwise show up as a broken gitlink). Smoke-tested: the script
+builds the expected staged diff correctly. The review output itself still
+hasn't been observed — that's the next concrete step, informally this time
+rather than through the eval suite.
+
 ## 6. Remaining unverified items (handoff §10)
 
 Still open:

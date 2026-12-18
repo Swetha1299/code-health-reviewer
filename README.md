@@ -27,6 +27,20 @@ Google**. See `NOTICE` for attribution.
 See `skills/review/references/` for the rubric, severity labels, navigation
 order, context-source precedence, and the exact output contract.
 
+## Try it
+
+`examples/seeded-bug/` is a minimal, runnable demo you can try right now in
+an interactive session, no `claude plugin eval` or WSL required:
+
+```bash
+examples/seeded-bug/setup.sh          # builds a tiny demo repo with a real seeded bug
+cd <path it printed>
+claude --plugin-dir "<path to this plugin>"
+# then ask: Can you review my staged changes?
+```
+
+See `examples/seeded-bug/README.md` for what to look for in the output.
+
 ## Trust model
 
 - The reviewer agent (`agents/reviewer.md`) has **no Bash tool** — only
