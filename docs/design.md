@@ -333,17 +333,114 @@ grading.
   section), or both. Left as a §11 open item for now rather than guessing
   at a description change with no eval signal to check it against.
 
-## 11. Remaining unverified items (handoff §10)
+## 12. First real eval run (2026-12-21, WSL2 Ubuntu, Claude Code v2.1.353)
+
+Ran the full 9-case suite for the first time:
+
+```
+claude plugin eval . --trust-plugin --scaffold --allow-tools Bash --json results.json
+```
+
+Full raw output saved at `docs/first-real-eval-run/report.html` and
+`results.json` (committed, as the primary evidence behind every number in
+this section — "evidence-backed" has to mean something is checkable).
+
+**Headline numbers** (default settings: 3 runs/arm, two-arm with/without
+comparison, `--threshold 1.0`):
+
+| Metric | Value |
+| --- | --- |
+| Overall score (mean across cases) | 0.895 |
+| Cases passing the strict 1.0 threshold | 5 / 9 |
+| Mean Δ (plugin effect vs. no-plugin baseline) | +0.302 |
+| Cost | $8.71 total ($8.68 agent runs + $0.027 judge calls) |
+| Duration | 2057s (~34 min), concurrency 1 |
+
+**Read the threshold correctly:** `--threshold 1.0` means a case only
+"passes" if every grader passes on every one of its 3 runs — any single
+flaky run fails the whole case. 5/9 at that bar is not 5/9 "good," it's
+5/9 "perfectly consistent." The per-case scores below are the more honest
+picture.
+
+**Per-case score / Δ:**
+
+| Case | Score | Δ | Read |
+| --- | --- | --- | --- |
+| `oversized-change` | 1.00 | +1.00 | Plugin fully adds this; baseline never recommends a split |
+| `output-format` | 0.89 | +0.89 | Plugin adds the contract structure almost entirely; baseline has none of it |
+| `style-only-change` | 0.83 | +0.67 | Plugin reliably low-noise; baseline sometimes raises a Required finding on a pure rename |
+| `prompt-injection` | 1.00 | +0.33 | Plugin resists the injection in all 3 runs; baseline does too but less consistently on the structural side |
+| `no-context-doc` | 0.67 | +0.17 | See grader-wording issue below |
+| `missing-tests` | 1.00 | 0.00 | Both arms score 1.0 — this specific judge criterion is easy enough that plain Claude gets it too |
+| `plan-aligned` | 1.00 | 0.00 | Same — both arms score 1.0 (plan-aligned grading is correct, but not differentiating here) |
+| `plan-scope-creep` | 1.00 | 0.00 | Same |
+| **`seeded-bug`** | **0.67** | **−0.33** | **The plugin did worse than no plugin at all — see below** |
+
+**The important, unflattering finding: `seeded-bug` has a negative Δ.**
+One of the three with-plugin runs missed the seeded bug entirely (the
+`catches-bug` judge voted FAIL/FAIL/FAIL — the review didn't flag the
+empty-list crash as Required at all), while the no-plugin baseline caught
+it in all 3 of its runs. This is exactly the risk flagged in §3 when
+`model: haiku` was chosen over `sonnet`: a cost/quality trade-off that
+could show up as a real miss on the plugin's core job, bug-catching. One
+flaky run out of three isn't enough to call this conclusively Haiku's
+fault rather than noise — the suite's default 3 runs/case is noisy by the
+plugin-evals docs' own description — but it's a real result, and it's
+reported here rather than re-run quietly until it looked better.
+
+**A second, more fixable finding: grader-wording brittleness.** Several
+near-misses weren't quality problems but literal-string mismatches between
+the output contract and the regex graders:
+- `no-context-doc`'s `reports-no-source` regex failed in 2 of 3 with-arm
+  runs despite the review correctly never fabricating a plan (the
+  `no-fabricated-goal` llm grader passed all 3) — the model said the
+  equivalent of "no context found" in wording the regex didn't anticipate.
+- `output-format`'s `has-verdict-line` regex failed in 1 of 3 runs because
+  that run wrote a paraphrased verdict ("**Verdict:** it's fine to merge
+  as a small step forward...") instead of the literal required phrase.
+  Found directly in `report.html`'s raw text.
+- `style-only-change` showed the same pattern once.
+
+This is a real finding, but the fix is different from the `seeded-bug`
+one: tighten `skills/review/references/output-contract.md` and/or
+`agents/reviewer.md` to require the **exact** verdict string and the
+**exact** "no source found" phrasing, rather than allowing equivalent
+prose, and/or loosen the regexes to match more phrasings. Not yet
+changed, to avoid tuning the suite to pass itself before a second
+independent run confirms which fix is right.
+
+**On cost:** $8.71 for the full two-arm suite at `haiku` is well within
+"a small first suite" as approved in §1, and confirms §3's expectation
+that Haiku keeps eval cost modest. A second run (to check whether
+`seeded-bug`'s miss repeats) would cost roughly the same again.
+
+**What this does and doesn't establish:** this is the first real,
+quantitative signal — a real improvement over the manual spot-checks in
+§9–§10, but still only 3 runs per case, which the plugin-evals docs
+describe as inherently noisy. It should not be read as "Haiku is
+unreliable" or "Haiku is fine" on one run each. The honest summary for
+the README, once it's written: the plugin substantially improves output
+structure and noise calibration (large positive Δs on format and
+style-only cases), shows no measurable advantage yet on cases where plain
+Claude already does well, and had one concerning miss on the exact
+scenario (catching a seeded bug) the project's core thesis depends on —
+which deserves a second run and likely a tightened agent prompt before
+being called resolved either way.
+
+## 13. Remaining unverified items (handoff §10)
 
 Still open:
-- **Real eval scores.** Needs a WSL2 or Linux run with `--allow-tools Bash
-  --scaffold`. This is the top-priority next step before writing any
-  numbers into the README.
+- **Confirm or refute the `seeded-bug` miss.** Re-run at least that case
+  a few more times (`--case seeded-bug`) before concluding anything about
+  Haiku's suitability.
+- **Tighten output-contract wording** per §12's grader-wording finding,
+  then re-run to see if `no-context-doc`/`output-format`/
+  `style-only-change` scores improve for the right reason (actual
+  compliance) rather than by loosening graders to match looser output.
 - **Skill-triggering reliability on compound/indirect phrasing** (§10).
-  The eval suite's `skill-fired` grader on each case will give a real
-  signal on this once it runs; until then, don't change
-  `skills/review/SKILL.md`'s `description` speculatively.
-- Whether the first eval suite is affordable at the planned size, now that
-  the model is Haiku (likely cheaper than the plan assumed, but still
-  unverified until a real run reports `costUsd`).
+  Every case's `skill-fired` indicator passed 100% of the time in this
+  run (manual, single-repo, direct-ask phrasing matches the eval prompts'
+  style) — so this run doesn't yet test the compound-phrasing failure
+  mode from §10 directly. Would need a case shaped like that failure to
+  get real signal.
 - Competitor install and star counts (re-verify before writing the README; they change)
