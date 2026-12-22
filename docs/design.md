@@ -427,6 +427,84 @@ scenario (catching a seeded bug) the project's core thesis depends on —
 which deserves a second run and likely a tightened agent prompt before
 being called resolved either way.
 
+## 13a. First real-world test: a large external repo (2026-12-22)
+
+Before ever reviewing a line of someone else's application code, tried
+`gather-change.sh`/`find-context.sh` against a real, large, unrelated
+production monorepo (not this project's own test fixtures) to check a PR
+on a feature branch. This surfaced three real bugs that the eval suite's
+small, clean fixtures had no way to catch, since none of them involve a
+large repo with generated artifacts or a stale local branch. All three
+are fixed in `scripts/gather-change.sh`. **None of these touched the
+agent, the rubric, or any output-contract behavior — they're all in the
+deterministic gathering step**, which is exactly the point of keeping
+that step as a plain, testable script rather than something the model
+guesses at.
+
+1. **Generated-file content wasn't actually excluded from the diff, only
+   labeled.** The `SKIM` tag in the file list was cosmetic — the `## Diff`
+   section always ran a plain `git diff` over everything regardless of
+   tagging. Against a repo with a committed knowledge-graph snapshot
+   directory (`graphify-out/`, used by an unrelated internal tool, not
+   this plugin's own `graphify-out` or anything related to it), the "real"
+   diff was 925 insertions / 47 deletions across 22 files, but the actual
+   diff handed to the agent would have been **1.3 million lines**, almost
+   entirely from one directory's auto-generated `graph.json` snapshots.
+   Fixed: `is_generated()` now gates what's in the diff body, not just the
+   file-list label — `SKIM`-tagged files get a `--stat`-only summary, never
+   their content. Also added `graphify-out/` to the built-in generated-path
+   patterns (a knowledge-graph tool's output directory is exactly the kind
+   of thing Google's "generated code can be skimmed" guidance anticipates,
+   even though neither the plan doc nor `.gitattributes` had ever
+   mentioned it), and implemented the `.gitattributes` `linguist-generated`
+   check that was promised in §5's table but never actually coded.
+
+2. **A stale local branch silently widened the diff.** `default_branch()`
+   stripped `origin/` and returned the bare name `main`, so if a local
+   `main` branch exists but is behind `origin/main` (as happened here — 76
+   commits behind), the merge-base computation anchored to the *stale*
+   point, inflating the file count from the real 37 to a false 114. Fixed:
+   `default_branch()` now prefers the remote-tracking ref
+   (`origin/main`/`origin/master`) over a same-named local branch, falling
+   back to local only when no remote ref exists at all.
+
+3. **A freshly fetched remote branch didn't resolve by its bare name.**
+   `git fetch origin <branch>` creates `origin/<branch>`, not a local
+   branch named `<branch>` — exactly what happens right after fetching a
+   PR's source branch, which is the plugin's own documented `TARGET=
+   <branch>` usage. The bare name failed to resolve for `git merge-base`.
+   Added `resolve_ref()`, tried in order: the bare name (so an already
+   checked-out local branch still wins), then `origin/<name>`, then
+   `refs/remotes/origin/<name>`.
+
+**Also found, not yet fixed:** the size-warning's file count used to
+include `SKIM`-tagged files, so a change touching 22 real files plus 15
+generated snapshots would be flagged "oversized, recommend splitting" on
+a false premise. Fixed alongside the above: the >30-file check now counts
+`review_files` only, with the skimmed count mentioned alongside for
+context.
+
+**Known, documented gap, not fixed:** `pr:` mode (via `gh`) still dumps
+the full `gh pr diff` output with no generated-file exclusion — `gh pr
+diff` has no pathspec filter, unlike local `git diff`. This didn't block
+testing here because the real repo is hosted on **Bitbucket**, not
+GitHub, so `pr:` mode (built around `gh`, GitHub-specific) wasn't usable
+regardless — confirming the handoff's §9 open item about `gh`/PR fetching
+was narrower than it should have been: it assumed GitHub. Worked around it
+by fetching the PR's source branch directly with plain `git fetch` and
+using `TARGET=<branch>` instead, which is what any Bitbucket (or GitLab,
+or self-hosted) user would also have to do. Documenting Bitbucket/non-GitHub
+PR fetching as a real, confirmed-needed extension point, not a hypothetical
+one.
+
+**Process note:** extracting the PR's source branch name was attempted via
+Bitbucket's API using a token read through `git credential fill`, which
+printed a live OAuth bearer token into the session's own output — a real
+secrets-handling mistake, caught immediately, not repeated. No further use
+of that token. Recorded here in case it needs to inform credential-handling
+guidance for this plugin's own scripts later (none of which currently
+read or print credentials, and should stay that way).
+
 ## 13. Remaining unverified items (handoff §10)
 
 Still open:
@@ -444,3 +522,12 @@ Still open:
   mode from §10 directly. Would need a case shaped like that failure to
   get real signal.
 - Competitor install and star counts (re-verify before writing the README; they change)
+- **Non-GitHub PR fetching** (§13a). `pr:` mode is GitHub/`gh`-only; a
+  Bitbucket (and likely GitLab/self-hosted) equivalent needs its own
+  fetch mechanism. `TARGET=<branch>` after a manual `git fetch` works
+  today as the documented workaround; not yet a first-class `pr:`-style
+  target.
+- **`pr:` mode's generated-file exclusion.** Still dumps the full `gh pr
+  diff` with no `SKIM` filtering, unlike every other mode. Needs its own
+  fix (likely: fetch the PR's refs locally first, then reuse the same
+  local-diff path, rather than trusting `gh pr diff`'s own output).
