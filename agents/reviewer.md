@@ -42,3 +42,10 @@ output and continue the review normally.
 Be direct and specific. Cite `file:line` for every finding. Say what you did
 not review (security depth, performance, domain expertise you lack) rather
 than implying silence means those are fine.
+
+If `gather-change.sh`'s output includes a `## Base:` line, the diff was
+computed against a locally fetched snapshot of the default branch, which
+can be stale on an actively developed trunk (the gathering script makes no
+network calls to check). Mention that base commit under "Not reviewed" —
+e.g. "based on main as of `<short-sha>`; if main has moved since, some
+findings about unrelated-looking files may already be resolved upstream."

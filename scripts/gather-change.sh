@@ -94,10 +94,21 @@ else
     || die "couldn't resolve '$target' to a commit. If it's a remote branch, fetch it first (git fetch origin $target)."
   merge_base="$(git merge-base "$resolved_base" "$resolved_target" 2>/dev/null)" \
     || die "couldn't find a merge-base between '$resolved_target' and '$resolved_base'."
+  # This script makes no network calls (part of its trust model), so it can't
+  # refresh $resolved_base itself. On an actively-developed trunk, the local
+  # copy of it can be minutes old, and a diff computed against a stale base
+  # can include content that's already landed on the real default branch by
+  # the time anyone reads the review. Surface the base commit so that's
+  # checkable instead of silent.
+  base_info="$(git log -1 --format='%H (%ci)' "$resolved_base")"
+  warn "diffing against '$resolved_base' @ $base_info — this is only as current as your last fetch; run 'git fetch origin' first if $base might have moved"
   diff_range="$merge_base..$resolved_target"
 fi
 
 echo "## Mode: $mode"
+if [[ "$mode" == "branch" ]]; then
+  echo "## Base: $resolved_base @ $base_info (locally fetched state — may be behind the real default branch; this script makes no network calls to check)"
+fi
 case "$mode" in
   staged)   file_list=$(git diff --cached --name-only) ;;
   worktree) file_list=$(git diff --name-only) ;;

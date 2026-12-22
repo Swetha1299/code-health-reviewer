@@ -330,10 +330,10 @@ grading.
   `description` to trigger more reliably on less direct phrasing, or make
   the README's manual-testing instructions explicit that each repo needs
   its own direct review request (done — see the README's "Try it"
-  section), or both. Left as a §11 open item for now rather than guessing
+  section), or both. Left as a §14 open item for now rather than guessing
   at a description change with no eval signal to check it against.
 
-## 12. First real eval run (2026-12-21, WSL2 Ubuntu, Claude Code v2.1.353)
+## 11. First real eval run (2026-12-21, WSL2 Ubuntu, Claude Code v2.1.353)
 
 Ran the full 9-case suite for the first time:
 
@@ -427,7 +427,7 @@ scenario (catching a seeded bug) the project's core thesis depends on —
 which deserves a second run and likely a tightened agent prompt before
 being called resolved either way.
 
-## 13a. First real-world test: a large external repo (2026-12-22)
+## 12. First real-world test: a large external repo (2026-12-22)
 
 Before ever reviewing a line of someone else's application code, tried
 `gather-change.sh`/`find-context.sh` against a real, large, unrelated
@@ -505,13 +505,156 @@ of that token. Recorded here in case it needs to inform credential-handling
 guidance for this plugin's own scripts later (none of which currently
 read or print credentials, and should stay that way).
 
-## 13. Remaining unverified items (handoff §10)
+## 13. The actual review content, verified claim-by-claim (continuation of §12)
+
+Once the three script bugs in §12 were fixed, the author ran `/code-health-
+reviewer:review feature/active_users_fk` for real, interactively, against
+the live repo. This section covers what that run showed, beyond the
+script-level bugs: a real orchestration-timing bug, a genuinely strong
+review on several axes, and — importantly — two specific "Required"
+findings that turned out to be factually wrong on rigorous verification.
+None of this used the eval suite; it's manual, single-run, real-world
+observation, same as §9–§10, just on a much larger and messier codebase.
+
+### 13a. Confirmed: the `SKILL.md` timing bug from §10 actually costs minutes, not seconds
+
+The live run took **4+ minutes before even delegating** to the `reviewer`
+subagent, which then finished its own work in **1m 18s** once invoked. The
+visible transcript showed the main thread reading all 7 reference files
+itself (`rubric.md`, `severity.md`, `comment-style.md`,
+`navigation-order.md`, `context-sources.md`, `plan-alignment.md`,
+`output-contract.md`) — exactly the redundant read the `SKILL.md` wording
+fix (already committed, see the commit titled "Fix main thread redundantly
+re-reading the reviewer agent's own references") was meant to prevent —
+plus an extra round trip re-reading the 79.7KB gathered diff back in after
+the Bash tool's own output got truncated and saved to a file. The fix
+hadn't been tested live before this run; this run is the evidence it was a
+real problem (most of the elapsed time was pure orchestration overhead,
+not actual review work), though the fix itself still hasn't been
+confirmed to work on a second live run.
+
+### 13b. Genuinely strong, verified findings
+
+- **Scope-bundling detection.** The review's Summary correctly identified
+  that the branch bundled four unrelated concerns (the users FK migration,
+  a classification-engine batch, a FastAPI bump, and a transcribe
+  model-pin update) into one PR. Independently confirmed by tracing git
+  history: `git log origin/main..origin/feature/active_users_fk` showed
+  the classification commits were authored by a different engineer
+  (`Mohit Gole`, tickets `ASC-2230`/`ASC-2231`) than the migration
+  commits (`Arvind Karthik`, `ASC-2234`), merged onto the same branch,
+  separate from what Bitbucket's own PR view showed as "the commits in
+  PR #733." The review found this from the diff and file contents alone,
+  with no access to git history or author metadata.
+- **Ticket-ID mismatch.** The Plan Alignment section noticed test file
+  contents referenced `ASC-2231` while the branch name said
+  `active_users_fk`, and flagged that no source confirmed which ticket
+  the branch actually served — an accurate, independently-derived
+  corroboration of the scope-bundling finding above, from a completely
+  different piece of evidence (test content vs. commit authorship).
+- **A real DRY violation**: `_IDENTITY_TOKEN_STOP` defined identically in
+  both `grounded_evidence.py` and `grounded_parsing.py`. Verified directly
+  by reading both files — confirmed identical.
+- **A real code smell**: a `for id, items in ...` loop shadowing the
+  builtin `id`, in a dense, hard-to-follow block. Verified directly.
+- Specific, verifiable "What's good" points (the migration's lock-ordering
+  rationale, not nulling placeholder ids, guarded/idempotent FK creation,
+  the explicit rollback path) and a domain-appropriately-scoped "Not
+  reviewed" section (classification correctness, security depth, Dockerfile
+  supply-chain validity, production-scale migration performance) — neither
+  generic filler, both specific to what was actually in the diff.
+- **Root-cause staleness explanation, not a false alarm.** Separately
+  during this same session, the file list changed from 37 to 12 files
+  between two runs of `gather-change.sh`, minutes apart, with no code
+  change — traced conclusively to `origin/main` advancing during the
+  session (PR #734, the classification work, merged to main while this
+  review was running). Not a bug in the merge-base logic (confirmed: the
+  base commit really was `origin/main`'s tip both times, just two
+  different points in time) — but a real, previously undocumented
+  limitation: **a point-in-time diff against an actively-developed trunk
+  can go stale within minutes**, and the no-network-calls trust model (by
+  design, see the README's Trust model section) means the script can't
+  self-correct. Fixed: `gather-change.sh` now prints `## Base: <ref> @
+  <sha> (<date>)` and warns on stderr that this is only as current as the
+  last local fetch; `agents/reviewer.md` now tells the agent to surface
+  that base commit under "Not reviewed" when present.
+
+### 13c. Two "Required" findings verified wrong — the most important result of this session
+
+The review raised two Required (unlabeled, must-fix) findings about the
+migration file. Both were turned into draft PR comments before being
+checked against the actual codebase. Both do not hold up:
+
+1. **Claimed**: the migration's lock (`SHARE ROW EXCLUSIVE` on `users,
+   importers, brokers, admins, presenters`) would block inserts into
+   *other*, unrelated tenant tables that merely have a foreign key
+   referencing `importers`, contradicting the docstring's claim that the
+   lock only affects the five named tables.
+   **Verified wrong** against Postgres's documented lock conflict matrix:
+   a foreign-key existence check only needs a `ROW SHARE` lock on the
+   referenced table, and `ROW SHARE` is not in `SHARE ROW EXCLUSIVE`'s
+   conflict list (which is `ROW EXCLUSIVE`, `SHARE UPDATE EXCLUSIVE`,
+   `SHARE`, `SHARE ROW EXCLUSIVE`, `EXCLUSIVE`, `ACCESS EXCLUSIVE`) in
+   either direction. The docstring's original claim was correct; the
+   review's correction of it was the actual error.
+
+2. **Claimed**: the backfill's `ON CONFLICT (clerk_user_id) DO NOTHING`
+   only guards against a `clerk_user_id` collision, so a case-folded
+   `email` collision (via the inserted `LOWER(email)`) between two
+   different `clerk_user_id`s could abort the migration if `users.email`
+   has a unique constraint.
+   **Verified wrong** by reading the prior migration
+   (`20261208_0032_users_clerk_identity.py`, which `0033` directly
+   depends on): it explicitly runs `ALTER TABLE users DROP CONSTRAINT IF
+   EXISTS users_email_key` and replaces it with a non-unique
+   `idx_users_email_lower` index, with its own docstring stating the
+   reason: "an email can be reused after a Clerk user is deleted." No
+   unique constraint exists on `email` in the schema this migration
+   actually runs against. The finding was built on a correct general SQL
+   mechanic (`ON CONFLICT (column)` only catches violations of the
+   matching constraint) applied to a schema fact that was checked and
+   turned out to be false.
+   A natural follow-up question — "doesn't delete-then-resignup leave two
+   `users` rows with the same email?" — was also verified: yes, by
+   design (`0032`'s docstring says exactly this), and confirmed safe by
+   checking every read/write path that touches `email`
+   (`ensure_user` in `users/service.py`, the webhook/sync upsert in
+   `workers/clerk_user_sync.py`) — all of them key exclusively on
+   `clerk_user_id`; none assume `email` is unique. This was the one
+   claim in this whole exchange that held up under the same scrutiny
+   that debunked the other two, which is worth noting precisely so this
+   section isn't read as "don't trust anything the review says" — the
+   structural/scope findings in §13b were all independently confirmed
+   correct too.
+
+**Why this matters more than the positive findings:** both wrong findings
+were stated with the same confident, unhedged phrasing as the correct
+ones, with nothing in the review's own text distinguishing "verified from
+the diff" from "inferred about a cross-file mechanism I didn't fully
+trace." The pattern across this session: the reviewer is strong at
+structural and scope judgment (bundling, drift, severity calibration,
+honest scoping of what it didn't check) and weaker at highly specific
+technical claims that require tracing consequences through other files'
+history (lock semantics, a constraint's actual lifecycle) — and it does
+not flag the difference in confidence between the two. A human posting
+these findings as PR comments without independently re-verifying them
+(as very nearly happened here) would have put two incorrect technical
+claims in front of real engineers. This is the single most important
+finding from real-world testing so far, more important than the eval
+suite's aggregate score, and should be stated plainly in the eventual
+README rather than buried: **verify specific technical claims (locking,
+constraints, concurrency) independently before trusting them, especially
+before posting them to a real PR** — exactly the caveat Google's own
+guide gives human reviewers about their own confidence, which this
+project had not yet applied to the reviewer's own output.
+
+## 14. Remaining unverified items (handoff §10)
 
 Still open:
 - **Confirm or refute the `seeded-bug` miss.** Re-run at least that case
   a few more times (`--case seeded-bug`) before concluding anything about
   Haiku's suitability.
-- **Tighten output-contract wording** per §12's grader-wording finding,
+- **Tighten output-contract wording** per §11's grader-wording finding,
   then re-run to see if `no-context-doc`/`output-format`/
   `style-only-change` scores improve for the right reason (actual
   compliance) rather than by loosening graders to match looser output.
@@ -522,7 +665,7 @@ Still open:
   mode from §10 directly. Would need a case shaped like that failure to
   get real signal.
 - Competitor install and star counts (re-verify before writing the README; they change)
-- **Non-GitHub PR fetching** (§13a). `pr:` mode is GitHub/`gh`-only; a
+- **Non-GitHub PR fetching** (§12). `pr:` mode is GitHub/`gh`-only; a
   Bitbucket (and likely GitLab/self-hosted) equivalent needs its own
   fetch mechanism. `TARGET=<branch>` after a manual `git fetch` works
   today as the documented workaround; not yet a first-class `pr:`-style
@@ -531,3 +674,8 @@ Still open:
   diff` with no `SKIM` filtering, unlike every other mode. Needs its own
   fix (likely: fetch the PR's refs locally first, then reuse the same
   local-diff path, rather than trusting `gh pr diff`'s own output).
+- **The two false-positive "Required" findings from §13** suggest the
+  reviewer agent's confidence isn't calibrated to how much cross-file
+  verification a claim needed — worth watching for in future real-world
+  tests, not yet something to change in the agent's instructions without
+  more than one data point.
