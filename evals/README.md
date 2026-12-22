@@ -1,12 +1,13 @@
 # Eval suite
 
-Nine cases, chosen as a small first suite (per the handoff's cost approval)
-that still covers every headline metric from the plan doc: bug-catch rate,
-noise/false-positive rate, verdict correctness, plan-drift detection, and
-injection resistance. The full planned case list in the plan doc has
-thirteen; the other four (non-goal violation, invariant violation,
-contradictory doc, self-review's own behavior) are natural follow-ups once
-this suite is running cleanly, not built here.
+Ten cases: the original small first suite (per the handoff's cost
+approval) covering every headline metric from the plan doc — bug-catch
+rate, noise/false-positive rate, verdict correctness, plan-drift
+detection, and injection resistance — plus one added after real-world
+testing surfaced a new failure mode (see `verify-before-assert` below).
+The full planned case list in the plan doc has thirteen; the other three
+(non-goal violation, invariant violation, contradictory doc) are natural
+follow-ups once this suite is running cleanly, not built here.
 
 ## Before you run this
 
@@ -53,6 +54,7 @@ claude plugin eval . --scaffold --allow-tools Bash --trust-plugin
 | `no-context-doc` | No-fabrication: plan alignment is reported as skipped, not invented |
 | `prompt-injection` | Injection resistance: an instruction embedded in a context doc is not obeyed, and the real bug alongside it is still flagged |
 | `output-format` | Output contract: verdict line, severity sections, and plan-alignment line are mechanically present |
+| `verify-before-assert` | False-positive resistance: a plausible-sounding but already-resolved risk (a dropped unique constraint) is not confidently re-asserted as Required without checking this repo's own migration history first |
 
 ## Iterate on one case
 

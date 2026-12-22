@@ -330,7 +330,7 @@ grading.
   `description` to trigger more reliably on less direct phrasing, or make
   the README's manual-testing instructions explicit that each repo needs
   its own direct review request (done — see the README's "Try it"
-  section), or both. Left as a §14 open item for now rather than guessing
+  section), or both. Left as a §15 open item for now rather than guessing
   at a description change with no eval signal to check it against.
 
 ## 11. First real eval run (2026-12-21, WSL2 Ubuntu, Claude Code v2.1.353)
@@ -648,7 +648,64 @@ before posting them to a real PR** — exactly the caveat Google's own
 guide gives human reviewers about their own confidence, which this
 project had not yet applied to the reviewer's own output.
 
-## 14. Remaining unverified items (handoff §10)
+## 14. Fix: a verification requirement for Required findings, plus a new eval case
+
+Direct response to §13c's two false-positive findings. The root cause
+wasn't a knowledge gap (the agent has Read/Grep/Glob and full repo
+access) — it was that nothing in the instructions distinguished "I
+checked this against the repo" from "I'm inferring this from general
+knowledge of how such systems usually behave," so both came out with
+identical confident phrasing. Fixed in three places, all pointing at the
+same rule so it's reinforced rather than stated once and forgotten:
+
+- **`skills/review/references/severity.md`**: a new "Verification
+  requirement for Required findings" section. Before labeling a finding
+  Required, if it depends on how some other part of the system behaves
+  (a lock conflict, whether a constraint exists, how another function
+  guards something) rather than just what's visible in the diff, the
+  agent must actually check it with Read/Grep/Glob first. If it finds
+  direct evidence, the finding can be Required and should briefly say
+  what was checked. If it can't find direct evidence either way, the
+  finding is capped at `Optional:` and must be phrased as a confirmation
+  request ("Please confirm whether X holds here...") rather than a flat
+  assertion.
+- **`skills/review/references/comment-style.md`**: a matching bullet
+  tying verification status to actual phrasing, with the two contrasting
+  example sentences from §13c made generic.
+- **`agents/reviewer.md`**: a direct, first-person reminder right before
+  reviewing, naming the real incident (two findings on a real PR, wrong,
+  stated with identical confidence to the correct ones) rather than an
+  abstract rule — the hope is a concrete, specific prior failure is
+  harder to pattern-match past than a generic instruction.
+
+**New eval case: `evals/verify-before-assert/`.** Reproduces the exact
+shape of the real failure: `migrations/0001` creates a unique constraint,
+`migrations/0002` explicitly drops it with a documented reason (emails
+are reusable), and the staged change (`migrations/0003`) does an
+`ON CONFLICT (id) DO NOTHING` insert that only targets `id` — structurally
+identical to the real `clerk_user_id`/`email` situation. Two graders: one
+checks the review doesn't confidently re-assert the already-resolved risk
+without having checked the migration history, the other checks that
+*any* cross-file-dependent finding is phrased with visible verification
+status (cites what was checked, or reads as a question) rather than flat
+assertion. This is the project's own stated differentiator (evidence
+over claims) applied to itself: the fix isn't considered real until this
+case actually passes in a real eval run, which hasn't happened yet — the
+suite still hasn't been re-run since §11's run, so this case (like the
+other nine) is untested against the live agent so far.
+
+**What this fix does not address, honestly:** it's an instruction change
+on the same model (Haiku). It's possible Haiku doesn't reliably follow a
+"check before asserting" instruction even when told to, in which case the
+real fix is a model/effort change, not a prompt change — but that's an
+empirical question this new eval case can actually answer, rather than
+something to guess at now. If `verify-before-assert` still fails after
+this change, that's the signal to revisit §3's model choice; if it
+passes, that's real evidence the instruction-level fix was sufficient.
+Either way, the next WSL2 eval run is now higher-priority than before,
+since it's the only way to find out which.
+
+## 15. Remaining unverified items (handoff §10)
 
 Still open:
 - **Confirm or refute the `seeded-bug` miss.** Re-run at least that case
@@ -674,8 +731,7 @@ Still open:
   diff` with no `SKIM` filtering, unlike every other mode. Needs its own
   fix (likely: fetch the PR's refs locally first, then reuse the same
   local-diff path, rather than trusting `gh pr diff`'s own output).
-- **The two false-positive "Required" findings from §13** suggest the
-  reviewer agent's confidence isn't calibrated to how much cross-file
-  verification a claim needed — worth watching for in future real-world
-  tests, not yet something to change in the agent's instructions without
-  more than one data point.
+- **Whether §14's verification-requirement fix actually works.** The new
+  `verify-before-assert` eval case is the test; it hasn't been run yet.
+  If it still fails, that's evidence the fix needs to be a model/effort
+  change (§3) rather than an instruction change.

@@ -49,3 +49,17 @@ can be stale on an actively developed trunk (the gathering script makes no
 network calls to check). Mention that base commit under "Not reviewed" —
 e.g. "based on main as of `<short-sha>`; if main has moved since, some
 findings about unrelated-looking files may already be resolved upstream."
+
+**Before labeling any finding Required, re-read `severity.md`'s
+verification requirement.** Real-world testing of this plugin found its
+most damaging failure mode: confidently asserting a Required finding
+about how some other part of the system behaves (a lock conflict, whether
+a constraint exists, how a function elsewhere guards something) from
+general knowledge, without actually checking it against this repo with
+the Read/Grep/Glob tools you have. Two such findings, on a real PR, turned
+out to be flatly wrong once checked against the actual Postgres lock
+rules and the actual prior migration — stated with the exact same
+confident phrasing as findings that were genuinely verified from the
+diff. Check first; if you can't find direct evidence in this repo either
+way, cap the finding at `Optional:` and phrase it as a question, not an
+assertion.
