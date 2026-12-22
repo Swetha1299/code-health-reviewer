@@ -57,10 +57,18 @@ way around.
    re-word it; the output contract (`references/output-contract.md`) is
    already the final form.
 
-## References
+## References (read by the reviewer agent, not by you)
 
-Read these before running a review for the first time in a session, or
-whenever unsure of a rule:
+The files below are read in full by the `reviewer` subagent itself, per
+its own instructions in `agents/reviewer.md` — **you (the orchestrating
+skill) should not read them.** Doing so only duplicates the exact same
+reads the subagent is about to make on its own, adding several round
+trips of pure latency and cost before the delegation even happens, with
+no effect on the review's content. Your job in this skill is steps 1–5
+above: gather, delegate, return — not to apply the rubric yourself.
+
+They're listed here only so you can find them if you ever need to debug
+or edit this skill's or the agent's behavior:
 - `references/rubric.md` — the eleven categories
 - `references/severity.md` — labels and verdicts
 - `references/comment-style.md` — how findings should read, and the

@@ -37,8 +37,10 @@ produce a full rubric-by-rubric review or a verdict.
      missing.
    - **Tests:** does new or changed behavior have a test for it in this
      change? If something looks untested, name it.
-   - **Plan alignment:** per `references/plan-alignment.md`, does this look
-     aligned, partial, drift, or conflict — or was no context source found?
+   - **Plan alignment:** does this look aligned, partial, drift, or
+     conflict — or was no context source found? (The subagent already
+     knows the grading rubric from its own instructions; you don't need
+     to read or restate it.)
    - **Anything a reviewer would flag as Required** (a real bug, a missing
      invariant check) that the author should fix before sending this for
      review. If there's nothing, say so plainly rather than inventing a
@@ -47,8 +49,11 @@ produce a full rubric-by-rubric review or a verdict.
 4. **Return the agent's answer verbatim.** Don't add a verdict — that's
    `/review`'s job, not this skill's.
 
-## References
+## References (read by the reviewer agent, not by you)
 
-Same shared references as `/review` (do not duplicate them here):
+Same shared references as `/review`, read by the `reviewer` subagent
+itself, not by you — don't read them yourself (it only duplicates the
+subagent's own reads for no benefit) and don't duplicate their content
+into this file:
 `../review/references/rubric.md`, `severity.md`, `plan-alignment.md`,
 `context-sources.md`.
